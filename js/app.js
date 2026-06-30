@@ -374,7 +374,17 @@ const app = createApp({
         const resp = await fetch('data.json'); if (!resp.ok) throw new Error('data:' + resp.status);
         const data = await resp.json();
         this.meta = data.meta || this.meta; this.departments = data.departments || []; this.clauses = data.clauses || [];
-        this.processes = data.processes || []; this.records = data.records || []; this.navItems = data.navItems || [];
+        this.processes = data.processes || []; this.records = data.records || [];
+        // 从 localStorage 合并已保存的证据数据
+        var savedEvidence = StorageService ? StorageService.load('evidence') : null;
+        if (savedEvidence) {
+          var merged = 0;
+          this.records.forEach(function(rec) {
+            if (rec.id && savedEvidence[rec.id]) { rec.evidences = savedEvidence[rec.id]; merged++; }
+          });
+          if (merged) console.log('[Data] evidence merged from localStorage:', merged, 'records');
+        }
+        this.navItems = data.navItems || [];
         if (data.uiTexts) { this.uiTexts = { ...this.uiTexts, ...data.uiTexts }; if (data.uiTexts.sectionTitles) this.uiTexts.sectionTitles = { ...this.uiTexts.sectionTitles, ...data.uiTexts.sectionTitles }; }
         this.standardVersions = data.standardVersions || [];
         if (this.standardVersions.length) { const dv = this.standardVersions.find(v => v.default); if (dv) this.currentVersion = dv.id; }
@@ -451,6 +461,14 @@ const app = createApp({
     syncKpiToStorage() {
       if (typeof StorageService === 'undefined') return;
       StorageService.save('kpi', this.kpis);
+    },
+    syncEvidenceToStorage() {
+      if (typeof StorageService === 'undefined') return;
+      var evidenceMap = {};
+      this.records.forEach(function(rec) {
+        if (rec.id && rec.evidences && rec.evidences.length) evidenceMap[rec.id] = rec.evidences;
+      });
+      StorageService.save('evidence', evidenceMap);
     },
 
     // ==================== 导航 ====================
@@ -817,6 +835,7 @@ const app = createApp({
       if (rec) {
         rec.evidences = JSON.parse(JSON.stringify(this.editingEvidences.filter(function(ev) { return ev.name.trim() || ev.url.trim(); })));
         this.evmHasChanges = true;
+        this.syncEvidenceToStorage();
       }
       this.closeEvidenceEditor();
       if (typeof AuditLog !== 'undefined') AuditLog.log('evidence_save', recId,
