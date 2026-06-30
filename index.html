@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ISO9001质量体系标准印证平台</title>
+  <link rel="stylesheet" href="css/style.css?v=13">
+  <style>[v-cloak]{display:none}</style>
+</head>
+<body>
+
+<div id="app-loading" style="display:flex;align-items:center;justify-content:center;height:100vh;color:#8c8c8c;font-size:14px;font-family:-apple-system,sans-serif">正在加载 ISO9001 质量体系平台...</div>
+<script>setTimeout(function(){var l=document.getElementById('app-loading');if(l&&l.style.display!=='none'){l.style.color='#e24b4a';l.style.flexDirection='column';l.innerHTML='<span style="font-size:18px;margin-bottom:12px">加载超时</span><span style="font-size:12px;color:#999">可能原因：服务器未启动或 JS 加载失败</span><span style="font-size:12px;color:#999;margin-top:8px">请在 iso-platform 目录下启动服务：<br>python3 server.py</span>';}},8000);</script>
+
+<div id="app" v-cloak>
+  <!-- ========== 顶部导航 ========== -->
+  <header class="top-nav">
+    <div class="nav-brand">
+      <span class="brand-icon">🛡️</span>
+      <span class="brand-title">{{ meta.platformName }}</span>
+      <span class="brand-subtitle">v{{ meta.version }}</span>
+    </div>
+    <div class="nav-search" v-if="!isAuditMode">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" v-model="searchQuery" :placeholder="uiTexts.searchPlaceholder" @input="onSearchInput"/>
+      </div>
+    </div>
+    <div class="nav-search" v-else>
+      <span class="nav-mode-label">审核与改进</span>
+    </div>
+    <div class="nav-actions">
+      <div class="version-switcher" v-if="standardVersions.length > 1">
+        <button v-for="ver in standardVersions" :key="ver.id" class="vs-btn" :class="{ active: currentVersion === ver.id }" @click="switchVersion(ver.id)">{{ ver.label }}</button>
+      </div>
+      <div class="user-area">
+        <span class="user-avatar">👤</span>
+        <select class="user-select" v-model="currentUser" @change="switchUser(currentUser)">
+          <option v-for="sm in staffMembers" :key="sm.name" :value="sm.name">{{ sm.name }}</option>
+          <option value="管理员">管理员</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========== 主容器 ========== -->
+  <div class="main-container">
+    <!-- 侧边栏 -->
+    <nav class="sidebar">
+      <div class="sidebar-label">知识浏览</div>
+      <div v-for="item in navItems" :key="item.id" class="nav-item" :class="{ active: currentNav === item.id && !searchQuery }" @click="switchNav(item.id)">
+        <span class="nav-icon">{{ item.icon }}</span>
+        <span class="nav-label">{{ item.label }}</span>
+      </div>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-label">审核改进</div>
+      <div v-for="item in auditNavItems" :key="item.id" class="nav-item audit-nav" :class="{ active: currentNav === item.id }" @click="switchNav(item.id)">
+        <span class="nav-icon">{{ item.icon }}</span>
+        <span class="nav-label">{{ item.label }}</span>
+      </div>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-label">标准原文</div>
+      <a class="nav-item ref-nav" href="docs/ISO9001-2015.pdf" target="_blank"><span class="nav-icon">📄</span><span class="nav-label">ISO 9001:2015</span></a>
+      <a class="nav-item ref-nav" href="docs/ISO9001-2026-DIS.pdf" target="_blank"><span class="nav-icon">📄</span><span class="nav-label">ISO 9001:2026 DIS</span></a>
+      <a class="nav-item ref-nav" href="https://www.iso.org/standards.html" target="_blank"><span class="nav-icon">🌐</span><span class="nav-label">ISO 标准官网</span></a>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-label">平台管理</div>
+      <button class="nav-item mgmt-nav" :class="{ active: currentNav === 'evidence' }" @click="switchNav('evidence')">
+        <span class="nav-icon">📋</span><span class="nav-label">证据管理</span>
+        <span class="nav-badge-warn" v-if="evidenceStats.placeholder > 0">{{ evidenceStats.placeholder }}</span>
+      </button>
+    </nav>
+
+    <!-- 二级子菜单 -->
+    <aside class="submenu" v-if="!searchQuery && !isAuditMode">
+      <div class="submenu-header"><span>{{ getSubmenuTitle() }}</span><span class="count">{{ filteredSubItems.length }} 项</span></div>
+      <button class="submenu-item all-item" :class="{ active: currentSubId === null }" @click="selectSub(null)">全部</button>
+      <template v-for="item in filteredSubItems" :key="item.id">
+        <button class="submenu-item" :class="{ active: currentSubId === item.id }" @click="selectSub(item.id)">
+          {{ getItemDisplayLabel(item) }}
+          <span class="new-badge" v-if="item.isNewIn2026">2026</span>
+          <span class="virtual-badge" v-if="item.isVirtual">虚设</span>
+        </button>
+      </template>
+    </aside>
+    <aside class="submenu" v-if="isAuditMode">
+      <div class="submenu-header"><span>{{ getAuditSubmenuTitle() }}</span></div>
+      <button class="submenu-item" v-for="item in auditNavItems" :key="item.id" :class="{ active: currentNav === item.id }" @click="switchNav(item.id)">{{ item.icon }} {{ item.label }}</button>
+    </aside>
+
+    <!-- ========== 内容区 — 单一 activeView 驱动 ========== -->
+    <main class="content-area" ref="contentArea">
+
+      <div v-if="view === 'loading'" class="loading-spinner">
+        <div class="spinner"></div><span>{{ uiTexts.loading }}</span>
+      </div>
+
+      <div v-if="view === 'loadError'" class="load-error-banner">
+        <h3>数据加载失败</h3>
+        <p v-html="loadError"></p>
+        <button class="retry-btn" @click="loadError='';loading=true;loadingAudit=true;loadData();loadAuditData()">重试加载</button>
+      </div>
+
+      <!-- 审核日历：统计卡片 + 左右分栏 -->
+      <div v-if="view === 'calendar'">
+        <!-- 顶部统计卡片 -->
+        <div class="cal-stats">
+          <div class="cal-stat-card"><div class="cal-stat-num">{{ auditCalendar.length }}</div><div class="cal-stat-label">总计划事件</div></div>
+          <div class="cal-stat-card st-active"><div class="cal-stat-num">{{ auditStats.inProgress }}</div><div class="cal-stat-label">进行中</div></div>
+          <div class="cal-stat-card st-pending"><div class="cal-stat-num">{{ auditStats.openFollowUps }}</div><div class="cal-stat-label">待处理跟进</div></div>
+          <div class="cal-stat-card st-overdue"><div class="cal-stat-num">{{ auditStats.overdue }}</div><div class="cal-stat-label">已逾期</div></div>
+        </div>
+
+        <!-- 左右分栏 -->
+        <div class="cal-layout">
+          <!-- 左侧：增强日历 -->
+          <div class="cal-main">
+            <div class="results-header"><span class="results-count">审核事件 <strong>{{ auditCalendar.length }}</strong> 项</span></div>
+            <div class="calendar-timeline">
+              <div class="timeline-event" v-for="ev in auditCalendar" :key="ev.id" :class="'ev-' + ev.status">
+                <div class="ev-date">{{ formatDate(ev.plannedDate) }}</div>
+                <div class="ev-dot"></div>
+                <div class="ev-card">
+                  <div class="ev-header">
+                    <span class="ev-type" :class="'type-' + ev.type">{{ getEventTypeLabel(ev.type) }}</span>
+                    <span class="ev-status-badge" :class="'st-' + ev.status">{{ getStatusLabel(ev.status) }}</span>
+                  </div>
+                  <div class="ev-title">{{ ev.title }}</div>
+                  <div class="ev-meta">
+                    <span>[{{ ev.auditor }}]</span>
+                    <span v-if="ev.endDate"> ~ {{ formatDate(ev.endDate) }}</span>
+                    <span v-if="ev.scope === 'full'"> | 全体系</span>
+                    <span v-if="ev.scopeDeptIds && ev.scopeDeptIds.length"> | {{ ev.scopeDeptIds.map(id => getDeptName(id)).join('、') }}</span>
+                  </div>
+                  <div class="ev-notes" v-if="ev.notes">{{ ev.notes }}</div>
+                  <!-- 跟进事项聚合 -->
+                  <div class="ev-followups" v-if="getCalendarFollowUps(ev).length">
+                    <div class="ev-followup-summary" @click="toggleFollowUp(ev.id)">
+                      <span>📌 跟进：</span>
+                      <span class="fu-stat fu-overdue" v-if="getFollowUpStats(ev).overdue">{{ getFollowUpStats(ev).overdue }}项逾期</span>
+                      <span class="fu-stat fu-progress" v-if="getFollowUpStats(ev).inProgress">{{ getFollowUpStats(ev).inProgress }}项进行中</span>
+                      <span class="fu-expand">{{ expandedEvent === ev.id ? '▲ 收起' : '▼ 展开' }}</span>
+                    </div>
+                    <div class="ev-followup-list" v-if="expandedEvent === ev.id">
+                      <div class="fu-item" v-for="(fu, idx) in getCalendarFollowUps(ev)" :key="idx" :class="'fu-' + fu.status">
+                        <span class="fu-tag" :class="'ft-' + (fu.severity === 'major' ? 'nonconformity' : 'observation')">{{ fu.type }}</span>
+                        <span class="fu-desc">[{{ fu.findingId }}] {{ fu.description }}</span>
+                        <span class="fu-deadline">{{ fu.deadline }}</span>
+                        <span class="fu-status" :class="'st-' + fu.status">{{ fu.status === 'overdue' ? '已逾期' : '进行中' }}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- 检查表入口 -->
+                  <div class="ev-checklist-entry" v-if="checklists.some(chk => chk.auditId === ev.id)">
+                    <button class="ev-chk-btn" @click="openChecklist(ev)">📋 查看检查表（{{ checklists.filter(chk => chk.auditId === ev.id).length }}张）</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧辅助区：快捷入口 + 待办 -->
+          <div class="cal-sidebar">
+            <div class="cal-side-section">
+              <div class="cal-side-title">快捷入口</div>
+              <div class="cal-quick-entry" v-for="item in auditNavItems.slice(1)" :key="item.id" @click="switchNav(item.id)">
+                <span class="qe-icon">{{ item.icon }}</span>
+                <span class="qe-label">{{ item.label }}</span>
+                <span class="qe-arrow">→</span>
+              </div>
+              <a class="cal-quick-entry" href="docs/ISO9001-2015.pdf" target="_blank">
+                <span class="qe-icon">📄</span><span class="qe-label">ISO 9001:2015 标准</span><span class="qe-arrow">→</span>
+              </a>
+              <a class="cal-quick-entry" href="docs/ISO9001-2026-DIS.pdf" target="_blank">
+                <span class="qe-icon">📄</span><span class="qe-label">ISO 9001:2026 DIS</span><span class="qe-arrow">→</span>
+              </a>
+            </div>
+            <div class="cal-side-section">
+              <div class="cal-side-title">待处理跟进</div>
+              <div class="cal-task-list" v-if="pendingTasks.length">
+                <div class="cal-task-item" v-for="t in pendingTasks" :key="t.capaId" :class="'task-' + t.status" @click="switchNav('audit')">
+                  <span class="task-dot" :class="'st-' + t.status"></span>
+                  <div class="task-body">
+                    <div class="task-desc">{{ t.description }}</div>
+                    <div class="task-info">
+                      <span class="task-capa">{{ t.capaId }}</span>
+                      <span class="task-deadline">{{ t.deadline }}</span>
+                    </div>
+                  </div>
+                  <span class="task-badge" :class="t.status === 'overdue' ? 'badge-overdue' : 'badge-progress'">{{ t.status === 'overdue' ? '逾期' : '进行中' }}</span>
+                </div>
+              </div>
+              <div class="cal-task-empty" v-else>✅ 暂无待处理跟进</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== 内审管理：双视角工作台 ========== -->
+      <div v-if="view === 'audit'">
+        <!-- 角色切换 -->
+        <div class="role-tabs">
+          <button class="role-tab" :class="{ active: auditRole === 'staff' }" @click="auditRole = 'staff'">👤 员工执行端 · 我的待办</button>
+          <button class="role-tab" :class="{ active: auditRole === 'manager' }" @click="auditRole = 'manager'">📊 管理者统筹端 · 全局看板</button>
+          <span class="role-hint">当前用户：{{ currentUser }}</span>
+        </div>
+
+        <!-- ===== 员工执行端：我的待办 ===== -->
+        <div v-if="auditRole === 'staff'">
+          <!-- 统计概览 -->
+          <div class="cal-stats">
+            <div class="cal-stat-card"><div class="cal-stat-num">{{ auditStaffTodo.open }}</div><div class="cal-stat-label">待处理</div></div>
+            <div class="cal-stat-card st-warning"><div class="cal-stat-num">{{ auditStaffTodo.expiring }}</div><div class="cal-stat-label">即将到期 (≤7天)</div></div>
+            <div class="cal-stat-card st-overdue"><div class="cal-stat-num">{{ auditStaffTodo.overdue }}</div><div class="cal-stat-label">已逾期</div></div>
+            <div class="cal-stat-card st-active"><div class="cal-stat-num">{{ auditStaffTodo.inProgress }}</div><div class="cal-stat-label">进行中</div></div>
+          </div>
+          <!-- 待办清单 -->
+          <div class="results-header"><span class="results-count">我的待办 <strong>{{ auditStaffFindings.length }}</strong> 项</span></div>
+          <div class="audit-staff-list" v-if="auditStaffFindings.length">
+            <div class="audit-task-card" v-for="f in auditStaffFindings" :key="f.id" :class="'priority-' + f.priority + ' status-' + f.status">
+              <div class="atc-header">
+                <span class="atc-type" :class="'ft-' + f.type">{{ getFindingTypeLabel(f.type) }}</span>
+                <span class="atc-priority" :class="'pri-' + (f.priority === '严重' ? 'major' : f.priority === '一般' ? 'minor' : 'obs')">{{ f.priority }}</span>
+                <span class="atc-status" :class="'st-' + f.status">{{ auditStaffStatusLabel(f) }}</span>
+              </div>
+              <div class="atc-body">
+                <div class="atc-title">{{ f.description }}</div>
+                <div class="atc-meta">
+                  <span class="atc-clause">📋 {{ getClauseLabel(f.clauseId) }}</span>
+                  <span class="atc-dept">🏢 {{ getDeptName(f.deptId) }}</span>
+                  <span class="atc-deadline" :class="{ 'deadline-overdue': isFindingOverdue(f), 'deadline-soon': isFindingExpiring(f) }">⏰ 截止 {{ getFindingDeadline(f) }}<span v-if="isFindingOverdue(f)" class="overdue-tag">已逾期</span><span v-if="isFindingExpiring(f)" class="soon-tag">即将到期</span></span>
+                </div>
+                <div class="atc-capa" v-if="f.capaId && getCapa(f.capaId)">CAPA: {{ getCapa(f.capaId).action }}</div>
+              </div>
+              <div class="atc-actions">
+                <button class="atc-btn primary" @click="showAuditUpload = f.id">📎 上传证据</button>
+                <button class="atc-btn" @click="showAuditExtend = f.id">🕐 申请延期</button>
+                <button class="atc-btn success" v-if="f.status !== 'closed'" @click="auditCloseFinding(f)">✅ 关闭请求</button>
+              </div>
+              <!-- 证据上传区 -->
+              <div class="atc-evidence-upload" v-if="showAuditUpload === f.id">
+                <div class="atc-upload-hint">将文件放入 <code>docs/evidences/</code> 后填写路径</div>
+                <input class="atc-input" v-model="auditUploadPath" placeholder="docs/evidences/文件名.pdf">
+                <button class="atc-btn primary" @click="auditSubmitEvidence(f); showAuditUpload = null">提交证据</button>
+                <button class="atc-btn" @click="showAuditUpload = null">取消</button>
+              </div>
+              <!-- 延期申请区 -->
+              <div class="atc-evidence-upload" v-if="showAuditExtend === f.id">
+                <input class="atc-input" type="date" v-model="auditExtendDate">
+                <input class="atc-input" v-model="auditExtendReason" placeholder="延期原因">
+                <button class="atc-btn primary" @click="auditSubmitExtend(f); showAuditExtend = null">提交延期</button>
+                <button class="atc-btn" @click="showAuditExtend = null">取消</button>
+              </div>
+            </div>
+          </div>
+          <div class="evm-empty" v-else>✅ 暂无待办事项</div>
+        </div>
+
+        <!-- ===== 管理者统筹端：全局看板 ===== -->
+        <div v-if="auditRole === 'manager'">
+          <!-- KPI 卡片 -->
+          <div class="cal-stats">
+            <div class="cal-stat-card"><div class="cal-stat-num">{{ auditManagerStats.total }}</div><div class="cal-stat-label">总不符合项</div></div>
+            <div class="cal-stat-card st-active"><div class="cal-stat-num">{{ auditManagerStats.capaTotal }}</div><div class="cal-stat-label">CAPA总数</div></div>
+            <div class="cal-stat-card st-real"><div class="cal-stat-num">{{ auditManagerStats.closeRate }}%</div><div class="cal-stat-label">关闭率</div></div>
+            <div class="cal-stat-card st-warning"><div class="cal-stat-num">{{ auditManagerStats.avgCloseDays }}</div><div class="cal-stat-label">平均关闭天数</div></div>
+          </div>
+
+          <!-- 图表行 -->
+          <div class="audit-charts-row">
+            <!-- 状态分布环形图 -->
+            <div class="audit-chart-box">
+              <div class="chart-title">状态分布</div>
+              <svg class="donut-chart" viewBox="0 0 200 200">
+                <circle cx="100" cy="100" r="70" fill="none" stroke="#f0f0f0" stroke-width="20"/>
+                <circle v-for="(seg, idx) in auditDonutSegments" :key="idx"
+                  cx="100" cy="100" r="70" fill="none"
+                  :stroke="seg.color" stroke-width="20"
+                  :stroke-dasharray="seg.dashArray" :stroke-dashoffset="seg.dashOffset"
+                  transform="rotate(-90 100 100)" style="transition: all 0.6s ease"/>
+                <text x="100" y="95" text-anchor="middle" font-size="22" font-weight="700" fill="#262626">{{ auditManagerStats.total }}</text>
+                <text x="100" y="115" text-anchor="middle" font-size="12" fill="#8c8c8c">总项数</text>
+              </svg>
+              <div class="donut-legend">
+                <span v-for="l in auditDonutLegend" :key="l.label" class="dl-item">
+                  <span class="dl-dot" :style="{ background: l.color }"></span>{{ l.label }} {{ l.count }}
+                </span>
+              </div>
+            </div>
+            <!-- 趋势折线图 -->
+            <div class="audit-chart-box">
+              <div class="chart-title">近6个月不符合项新增与关闭趋势</div>
+              <svg class="line-chart" viewBox="0 0 400 200">
+                <!-- 网格线 -->
+                <line v-for="i in 5" :key="'g'+i" :x1="50" :y1="30+i*30" :x2="380" :y2="30+i*30" stroke="#f0f0f0" stroke-width="1"/>
+                <line v-for="(m,idx) in auditTrendMonths" :key="'v'+idx" :x1="55+idx*65" :y1="30" :x2="55+idx*65" :y2="180" stroke="#f0f0f0" stroke-width="0.5"/>
+                <!-- Y轴标签 -->
+                <text v-for="i in 5" :key="'yl'+i" x="45" :y="34+i*30" text-anchor="end" font-size="10" fill="#8c8c8c">{{ (5-i)*2 }}</text>
+                <!-- 新增折线 -->
+                <polyline :points="auditTrendNewPoints" fill="none" stroke="#378add" stroke-width="2.5" stroke-linejoin="round"/>
+                <circle v-for="(p,idx) in auditTrendNewDots" :key="'nd'+idx" :cx="p.x" :cy="p.y" r="4" fill="#378add"/>
+                <!-- 关闭折线 -->
+                <polyline :points="auditTrendClosePoints" fill="none" stroke="#52c41a" stroke-width="2.5" stroke-linejoin="round"/>
+                <circle v-for="(p,idx) in auditTrendCloseDots" :key="'cd'+idx" :cx="p.x" :cy="p.y" r="4" fill="#52c41a"/>
+                <!-- X轴标签 -->
+                <text v-for="(m,idx) in auditTrendMonths" :key="'xl'+idx" :x="55+idx*65" y="195" text-anchor="middle" font-size="11" fill="#8c8c8c">{{ m }}</text>
+              </svg>
+              <div class="donut-legend">
+                <span class="dl-item"><span class="dl-dot" style="background:#378add"></span>新增不符合项</span>
+                <span class="dl-item"><span class="dl-dot" style="background:#52c41a"></span>已关闭</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 增强问题清单 -->
+          <div class="audit-filter-bar">
+            <select class="evm-filter" v-model="auditDeptFilter" @change="scrollTop()">
+              <option value="">全部部门</option>
+              <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
+            </select>
+            <select class="evm-filter" v-model="auditClauseFilter" @change="scrollTop()">
+              <option value="">全部条款</option>
+              <option v-for="c in clauses" :key="c.id" :value="c.id">{{ c.id }} {{ c.title }}</option>
+            </select>
+            <span class="results-count" style="margin-left:auto">共 <strong>{{ auditFilteredFindings.length }}</strong> 项</span>
+          </div>
+          <div class="audit-manager-list">
+            <div class="audit-manager-item" v-for="f in auditFilteredFindings" :key="f.id" :class="'priority-' + (f.priority||f.severity)">
+              <div class="ami-left">
+                <span class="ami-type" :class="'ft-' + f.type">{{ getFindingTypeLabel(f.type) }}</span>
+                <span class="ami-priority" :class="'pri-' + (f.severity === 'major' ? 'major' : f.severity === 'minor' ? 'minor' : 'obs')">{{ getSeverityLabel(f.severity) }}</span>
+              </div>
+              <div class="ami-body">
+                <div class="ami-title">{{ f.description }}</div>
+                <div class="ami-meta">
+                  <span>🏢 {{ getDeptName(f.deptId) }}</span>
+                  <span>📋 {{ f.clauseId }}</span>
+                  <span>👤 {{ f.assignedTo || '未分配' }}</span>
+                  <span class="ami-deadline" :class="{ 'deadline-overdue': isFindingOverdue(f) }">距截止 {{ getDaysUntilDeadline(f) }}</span>
+                </div>
+              </div>
+              <div class="ami-right">
+                <span class="ami-status" :class="'st-' + f.status">{{ getFindingStatusLabel(f.status) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== 管理评审：决议驱动中心 ========== -->
+      <div v-if="view === 'review'">
+        <!-- 角色切换 -->
+        <div class="role-tabs">
+          <button class="role-tab" :class="{ active: reviewRole === 'staff' }" @click="reviewRole = 'staff'">👤 员工执行端 · 我的决议</button>
+          <button class="role-tab" :class="{ active: reviewRole === 'manager' }" @click="reviewRole = 'manager'">📊 管理者统筹端 · 评审全景</button>
+          <span class="role-hint">当前用户：{{ currentUser }}</span>
+        </div>
+
+        <!-- ===== 员工执行端：我的决议 ===== -->
+        <div v-if="reviewRole === 'staff'">
+          <div class="results-header"><span class="results-count">我的决议 <strong>{{ reviewStaffResolutions.length }}</strong> 项</span></div>
+          <div class="review-staff-list" v-if="reviewStaffResolutions.length">
+            <div class="review-task-card" v-for="res in reviewStaffResolutions" :key="res.id" :class="'progress-' + res.progress">
+              <div class="rtc-header">
+                <span class="rtc-progress" :class="'pg-' + res.progress">{{ progressLabel(res.progress) }}</span>
+                <span class="rtc-deadline">⏰ 截止 {{ res.deadline }}</span>
+              </div>
+              <div class="rtc-body">
+                <div class="rtc-desc">{{ res.content }}</div>
+                <div class="rtc-meta">
+                  <span>📋 来源：{{ res.reviewPeriod || reviewStaffReviewName(res) }}</span>
+                  <span>👤 责任人：{{ res.responsible }}</span>
+                </div>
+              </div>
+              <div class="rtc-link" @click="switchNav('review'); reviewRole = 'manager'; scrollTop()">
+                → 查看完整评审背景
+              </div>
+            </div>
+          </div>
+          <div class="evm-empty" v-else>✅ 暂无待处理决议</div>
+        </div>
+
+        <!-- ===== 管理者统筹端：评审全景 ===== -->
+        <div v-if="reviewRole === 'manager'">
+          <!-- 评审概览 -->
+          <div class="cal-stats">
+            <div class="cal-stat-card"><div class="cal-stat-num">{{ reviewManagerStats.planned }}</div><div class="cal-stat-label">本年计划评审</div></div>
+            <div class="cal-stat-card st-real"><div class="cal-stat-num">{{ reviewManagerStats.completed }}</div><div class="cal-stat-label">已完成</div></div>
+            <div class="cal-stat-card st-active"><div class="cal-stat-num">{{ reviewManagerStats.inProgress }}</div><div class="cal-stat-label">进行中</div></div>
+            <div class="cal-stat-card st-warning"><div class="cal-stat-num">{{ reviewManagerStats.totalResolutions }}</div><div class="cal-stat-label">总决议数</div></div>
+          </div>
+
+          <!-- 决议关闭率 -->
+          <div class="review-close-rate" v-if="reviewCloseRateBars.length">
+            <div class="chart-title">各次评审决议按时关闭率</div>
+            <div class="rcr-bars">
+              <div class="rcr-bar-item" v-for="bar in reviewCloseRateBars" :key="bar.id">
+                <div class="rcr-bar-label">{{ bar.period }}</div>
+                <div class="rcr-bar-track">
+                  <div class="rcr-bar-fill" :style="{ width: bar.rate + '%', background: bar.rate >= 80 ? '#52c41a' : bar.rate >= 50 ? '#faad14' : '#e24b4a' }"></div>
+                </div>
+                <div class="rcr-bar-val">{{ bar.rate }}%</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 决议看板：按会议分组 -->
+          <div class="review-kanban" v-for="mr in reviewManagerReviews" :key="mr.id">
+            <div class="rkb-header" @click="toggleReviewExpand(mr.id)">
+              <span class="rkb-period">{{ mr.period }}</span>
+              <span class="rkb-date">{{ formatDate(mr.reviewDate) }}</span>
+              <span class="rkb-status" :class="'st-' + mr.status">{{ getStatusLabel(mr.status) }}</span>
+              <span class="rkb-count">{{ mr.decisions ? mr.decisions.length : 0 }} 项决议</span>
+              <span class="rkb-expand">{{ expandedReview === mr.id ? '▲ 收起' : '▼ 展开' }}</span>
+            </div>
+            <div class="rkb-body" v-if="expandedReview === mr.id && mr.decisions && mr.decisions.length">
+              <div class="rkb-columns">
+                <div class="rkb-col" v-for="col in reviewKanbanColumns" :key="col.key">
+                  <div class="rkb-col-title">{{ col.label }}</div>
+                  <div class="rkb-col-items">
+                    <div class="rkb-card" v-for="d in mr.decisions.filter(dc => dc.progress === col.key)" :key="d.id">
+                      <div class="rkb-card-desc">{{ d.content }}</div>
+                      <div class="rkb-card-meta">
+                        <span>👤 {{ d.assignedTo || d.responsible }}</span>
+                        <span>⏰ {{ d.deadline }}</span>
+                      </div>
+                      <div class="rkb-card-progress" v-if="d.progress !== 'completed' && d.progress !== 'not_started'">
+                        <div class="rkb-progress-bar" :style="{ width: (d.progress === 'in_progress' ? '50%' : '30%') }"></div>
+                      </div>
+                    </div>
+                    <div class="rkb-col-empty" v-if="!mr.decisions.filter(dc => dc.progress === col.key).length">—</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="rkb-body" v-if="expandedReview === mr.id && (!mr.decisions || !mr.decisions.length)">
+              <div class="evm-empty">暂无决议</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== KPI仪表盘：绩效监控与预警 ========== -->
+      <div v-if="view === 'kpi'">
+        <!-- 角色切换 -->
+        <div class="role-tabs">
+          <button class="role-tab" :class="{ active: kpiRole === 'staff' }" @click="kpiRole = 'staff'">👤 员工执行端 · 我的绩效</button>
+          <button class="role-tab" :class="{ active: kpiRole === 'manager' }" @click="kpiRole = 'manager'">📊 管理者统筹端 · 绩效总览</button>
+          <span class="role-hint">当前用户：{{ currentUser }}（{{ currentUserDept }}）</span>
+        </div>
+
+        <!-- ===== 员工端：我的绩效 ===== -->
+        <div v-if="kpiRole === 'staff'">
+          <div class="results-header"><span class="results-count">我的部门 KPI <strong>{{ kpiStaffCards.length }}</strong> 项</span></div>
+          <div class="kpi-staff-grid" v-if="kpiStaffCards.length">
+            <div class="kpi-staff-card" v-for="kpi in kpiStaffCards" :key="kpi.id" :class="'alert-' + kpi.alertLevel" @click="toggleKpiExpand(kpi.id)">
+              <div class="ksc-header">
+                <span class="ksc-name">{{ kpi.name }}</span>
+                <span class="ksc-trend" :class="kpi.trendDir">{{ kpi.trendArrow }} {{ kpi.trendPct }}{{ kpi.unit }}</span>
+              </div>
+              <div class="ksc-values">
+                <div class="ksc-current">
+                  <div class="ksc-val">{{ kpi.currentValue }}{{ kpi.unit }}</div>
+                  <div class="ksc-label">当前值</div>
+                </div>
+                <div class="ksc-target">
+                  <div class="ksc-val target">{{ kpi.target }}{{ kpi.unit }}</div>
+                  <div class="ksc-label">目标值</div>
+                </div>
+                <div class="ksc-rate">
+                  <div class="ksc-val" :class="{ 'rate-good': kpi.rate >= 90, 'rate-warn': kpi.rate < 90 && kpi.rate >= 70, 'rate-bad': kpi.rate < 70 }">{{ kpi.rate }}%</div>
+                  <div class="ksc-label">达成率</div>
+                </div>
+              </div>
+              <!-- 目标拆解 -->
+              <div class="ksc-expand" v-if="expandedKpi === kpi.id">
+                <div class="ksc-formula">
+                  <div class="ksc-formula-title">📐 指标拆解</div>
+                  <div class="ksc-formula-text">{{ kpi.formula || '目标值基于行业基准和组织战略目标设定' }}</div>
+                </div>
+                <div class="ksc-sub-items" v-if="kpi.subItems">
+                  <div class="ksc-sub-item" v-for="si in kpi.subItems" :key="si.name">
+                    <span class="ksi-name">{{ si.name }}</span>
+                    <span class="ksi-val">{{ si.value }}{{ kpi.unit }}</span>
+                    <span class="ksi-target">目标 {{ si.target }}{{ kpi.unit }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="evm-empty" v-else>暂无部门KPI数据</div>
+        </div>
+
+        <!-- ===== 管理者端：绩效总览 ===== -->
+        <div v-if="kpiRole === 'manager'">
+          <!-- 总体统计 -->
+          <div class="cal-stats">
+            <div class="cal-stat-card"><div class="cal-stat-num">{{ kpiManagerStats.overallRate }}%</div><div class="cal-stat-label">综合达成率</div></div>
+            <div class="cal-stat-card st-real"><div class="cal-stat-num">{{ kpiManagerStats.greenCount }}</div><div class="cal-stat-label">🟢 达标</div></div>
+            <div class="cal-stat-card st-warning"><div class="cal-stat-num">{{ kpiManagerStats.yellowCount }}</div><div class="cal-stat-label">🟡 警告</div></div>
+            <div class="cal-stat-card st-overdue"><div class="cal-stat-num">{{ kpiManagerStats.redCount }}</div><div class="cal-stat-label">🔴 未达标</div></div>
+          </div>
+
+          <!-- KPI 卡片网格 -->
+          <div class="kpi-manager-grid">
+            <div class="kpi-manager-card" v-for="kpi in kpiManagerCards" :key="kpi.id" :class="'alert-' + kpi.alertLevel" @click="toggleKpiExpand(kpi.id)">
+              <div class="kmc-indicator" :class="'ind-' + kpi.alertLevel"></div>
+              <div class="kmc-body">
+                <div class="kmc-header">
+                  <span class="kmc-name">{{ kpi.name }}</span>
+                  <span class="kmc-dept">🏢 {{ kpi.deptName || kpi.deptId }}</span>
+                </div>
+                <div class="kmc-value-row">
+                  <span class="kmc-current">{{ kpi.currentValue }}{{ kpi.unit }}</span>
+                  <span class="kmc-target">目标 {{ kpi.target }}{{ kpi.unit }}</span>
+                  <span class="kmc-rate" :class="{ 'rate-good': kpi.rate >= 90, 'rate-warn': kpi.rate < 90 && kpi.rate >= 70, 'rate-bad': kpi.rate < 70 }">{{ kpi.rate }}%</span>
+                </div>
+                <div class="kmc-trend" :class="kpi.trendDir">
+                  <span>较上月 {{ kpi.trendArrow }}</span>
+                  <span>{{ kpi.trendPct }}%</span>
+                </div>
+                <!-- 展开趋势图 -->
+                <div class="kmc-expand" v-if="expandedKpi === kpi.id">
+                  <div class="kmc-mini-chart">
+                    <div class="kmc-bar-wrap" v-for="d in kpi.data" :key="d.period">
+                      <div class="kmc-bar-label">{{ d.period.slice(5) }}</div>
+                      <div class="kmc-bar-track">
+                        <div class="kmc-bar" :style="{ width: (kpi.target === 0 ? 100 : Math.min(d.value/kpi.target*100,100)) + '%', background: d.value >= kpi.target ? '#52c41a' : '#faad14' }"></div>
+                      </div>
+                      <div class="kmc-bar-val">{{ d.value }}{{ kpi.unit }}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 绩效预警列表 -->
+          <div class="kpi-alert-section" v-if="kpiAlertList.length">
+            <div class="chart-title">⚠️ 绩效预警（未达标或较上月下降 >5%）</div>
+            <div class="kpi-alert-list">
+              <div class="kpi-alert-item" v-for="alert in kpiAlertList" :key="alert.id" :class="'alert-' + alert.alertLevel">
+                <span class="kai-indicator" :class="'ind-' + alert.alertLevel"></span>
+                <div class="kai-body">
+                  <span class="kai-name">{{ alert.name }}</span>
+                  <span class="kai-reason">{{ alert.reason }}</span>
+                </div>
+                <div class="kai-values">
+                  <span class="kai-val">{{ alert.currentValue }}{{ alert.unit }}</span>
+                  <span class="kai-arrow">→</span>
+                  <span class="kai-target">目标 {{ alert.target }}{{ alert.unit }}</span>
+                  <span class="kai-gap">差 {{ alert.gap }}{{ alert.unit }}</span>
+                </div>
+                <button class="kai-action" @click="toggleKpiExpand(alert.id)">下钻分析</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 证据管理 -->
+      <div v-if="view === 'evidence'">
+        <div class="evm-container">
+          <div class="evm-stats">
+            <div class="evm-stat-card"><div class="evm-stat-num">{{ evidenceStats.total }}</div><div class="evm-stat-label">总计记录</div></div>
+            <div class="evm-stat-card st-real"><div class="evm-stat-num">{{ evidenceStats.real }}</div><div class="evm-stat-label">✓ 真实文件</div></div>
+            <div class="evm-stat-card st-placeholder"><div class="evm-stat-num">{{ evidenceStats.placeholder }}</div><div class="evm-stat-label">⚠ 待替换</div></div>
+            <div class="evm-stat-card st-missing"><div class="evm-stat-num">{{ evidenceStats.missing }}</div><div class="evm-stat-label">✗ 无佐证</div></div>
+          </div>
+          <div class="evm-toolbar">
+            <select class="evm-filter" v-model="evmFilter">
+              <option value="all">全部记录</option>
+              <option value="placeholder">含占位符</option>
+              <option value="real">有真实文件</option>
+              <option value="missing">无佐证</option>
+            </select>
+            <button class="evm-btn" @click="exportEvidenceReport">📥 导出待补充清单</button>
+            <button class="evm-btn secondary" @click="showEvmGuide = !showEvmGuide">📖 {{ showEvmGuide ? '收起' : '展开' }}指引</button>
+          </div>
+          <div class="evm-guide" v-if="showEvmGuide">
+            <div class="guide-title">📖 如何上传佐证材料</div>
+            <div class="guide-step">① 将文件放入 <code>iso-platform/docs/evidences/</code></div>
+            <div class="guide-step">② 点击「编辑材料」修改路径</div>
+            <div class="guide-step">③ 路径格式: <code>docs/evidences/文件名.pdf</code></div>
+          </div>
+          <div class="evm-list">
+            <div class="evm-record" v-for="rec in filteredEvidenceRecords" :key="rec.id" :class="'health-' + getRecordEvidenceHealth(rec)">
+              <div class="evm-rec-header">
+                <span class="evm-rec-id">{{ rec.id }}</span>
+                <span class="evm-rec-clause"><strong>{{ rec.clauseId }}</strong> {{ rec.clauseTitle }}</span>
+                <span class="evm-rec-dept">🏢 {{ rec.deptName || rec.deptId }}</span>
+                <span class="evm-rec-health">{{ getRecordHealthLabel(rec) }}</span>
+                <button class="evm-edit-btn" @click="openEvidenceEditor(rec)">✏️ 编辑</button>
+              </div>
+              <div class="evm-evidences">
+                <div v-if="!rec.evidences || !rec.evidences.length" class="evm-no-ev">暂无佐证材料</div>
+                <div class="evm-ev-item" v-for="(ev, idx) in (rec.evidences || [])" :key="idx" :class="'evs-' + getEvidenceStatus(ev)">
+                  <span class="evs-icon">{{ getEvidenceStatusIcon(ev) }}</span>
+                  <span class="evs-type">{{ ev.type === 'link' ? '🔗' : '📁' }}</span>
+                  <span class="evs-name">{{ ev.name }}</span>
+                  <span class="evs-url">{{ getEvidenceStatusLabel(ev) }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="evm-empty" v-if="!filteredEvidenceRecords.length">无匹配记录</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 审计日志视图 ==================== -->
+      <div v-if="view === 'audit-logs'">
+        <div class="logs-header">
+          <div class="logs-title-row">
+            <h2 class="logs-page-title">📜 审计日志</h2>
+            <span class="logs-count">共 <strong>{{ logCount }}</strong> 条记录</span>
+          </div>
+
+          <!-- 筛选栏 -->
+          <div class="logs-filters">
+            <select v-model="logFilterUser" class="logs-filter-sel">
+              <option value="">👤 全部用户</option>
+              <option v-for="u in logUsers" :key="u" :value="u">{{ u }}</option>
+            </select>
+            <select v-model="logFilterAction" class="logs-filter-sel">
+              <option value="">📋 全部操作</option>
+              <option v-for="a in logActionTypes" :key="a" :value="a">{{ getActionLabel(a) }}</option>
+            </select>
+            <input type="date" v-model="logFilterFrom" class="logs-filter-date" title="起始日期">
+            <span class="logs-filter-sep">至</span>
+            <input type="date" v-model="logFilterTo" class="logs-filter-date" title="结束日期">
+            <input type="text" v-model="logFilterKeyword" class="logs-filter-kw" placeholder="关键词搜索...">
+            <button class="logs-filter-reset" @click="resetLogFilters">重置</button>
+          </div>
+
+          <div class="logs-actions">
+            <button class="logs-btn" @click="exportLogJSON">📥 导出 JSON</button>
+            <button class="logs-btn logs-btn-danger" @click="clearAllAuditLogs">🗑 清空日志</button>
+          </div>
+        </div>
+
+        <div class="logs-list" v-if="auditLogs.length">
+          <div class="log-entry" v-for="log in auditLogs" :key="log.id" :class="{ expanded: logExpandedId === log.id }" @click="toggleLogExpand(log.id)">
+            <div class="log-entry-main">
+              <span class="log-time">{{ formatLogTime(log.timestamp) }}</span>
+              <span class="log-action">{{ getActionLabel(log.action) }}</span>
+              <span class="log-user">{{ log.user }}</span>
+              <span class="log-target">{{ log.target }}</span>
+              <span class="log-expand-icon">{{ logExpandedId === log.id ? '▾' : '▸' }}</span>
+            </div>
+            <div class="log-entry-detail" v-if="logExpandedId === log.id">
+              <div class="log-detail-row"><strong>操作人：</strong>{{ log.user }}</div>
+              <div class="log-detail-row"><strong>操作：</strong>{{ getActionLabel(log.action) }}</div>
+              <div class="log-detail-row"><strong>目标：</strong>{{ log.target }}</div>
+              <div class="log-detail-row" v-if="log.detail.note"><strong>详情：</strong>{{ log.detail.note }}</div>
+              <div class="log-detail-row"><strong>时间：</strong>{{ log.timestamp }}</div>
+              <div class="log-detail-row"><strong>ID：</strong>{{ log.id }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="logs-empty" v-if="!auditLogs.length">
+          <div class="logs-empty-icon">📭</div>
+          <div class="logs-empty-text">暂无审计日志记录</div>
+          <div class="logs-empty-hint">执行任意操作（如切换用户、编辑证据、关闭不符合项）后，日志将自动生成</div>
+        </div>
+      </div>
+
+      <!-- 空状态 -->
+      <div v-if="view === 'empty'">
+        <div class="empty-state">
+          <div class="empty-icon">{{ searchQuery ? '🔍' : '📋' }}</div>
+          <div class="empty-text">{{ searchQuery ? uiTexts.noResults : uiTexts.defaultView }}</div>
+        </div>
+      </div>
+
+      <!-- 卡片列表 -->
+      <div v-if="view === 'cards'">
+        <div class="results-header"><span class="results-count">共 <strong>{{ displayCards.length }}</strong> 条记录<span v-if="searchQuery">（"<strong>{{ searchQuery }}</strong>"）</span></span></div>
+        <div class="card-list">
+          <div class="card" v-for="card in displayCards" :key="card.id" :style="{ borderLeftColor: getCardBorderColor(card) }">
+            <span class="card-badge-new" v-if="card.isNewIn2026">🆕 2026新增</span>
+            <div class="card-header">
+              <span class="card-clause"><span class="clause-id">{{ card.clauseId }} {{ card.clauseTitle }}</span></span>
+              <span class="card-dept" v-if="card.deptName">🏢 {{ card.deptName }}</span>
+            </div>
+            <div class="process-timeline" v-if="card.processNodes && card.processNodes.length">
+              <span class="process-node" v-for="(node, idx) in card.processNodes" :key="node.id" :class="{ current: node.id === card.processNodeId }"><span class="node-dot"></span>{{ node.name }}</span>
+            </div>
+            <div class="card-policy" v-if="card.policyTitle">
+              <span class="policy-label">{{ uiTexts.sectionTitles.policy }}</span>
+              <a v-if="card.policyLink" :href="card.policyLink" target="_blank" class="policy-link">{{ card.policyTitle }}</a>
+              <span v-else>{{ card.policyTitle }}</span>
+            </div>
+            <div class="card-responsibility" v-if="card.responsibility">
+              <span class="resp-label">{{ uiTexts.sectionTitles.responsibility }}</span>
+              <span class="resp-text">{{ card.responsibility }}</span>
+            </div>
+            <div class="card-checkpoints" v-if="card.checkPoints && card.checkPoints.length">
+              <div class="checkpoints-title">{{ uiTexts.sectionTitles.checkPoints }}</div>
+              <ul class="checkpoints-list"><li v-for="(cp, idx) in card.checkPoints" :key="idx">{{ cp }}</li></ul>
+            </div>
+            <div class="card-evidences" v-if="card.evidences && card.evidences.length">
+              <span class="evidences-label">{{ uiTexts.sectionTitles.evidences }}</span>
+              <div class="evidences-tags">
+                <a v-for="ev in card.evidences" :key="ev.name + ev.url" :href="ev.url" :target="ev.url && (ev.url.startsWith('http') ? '_blank' : '')" class="evidence-tag" :class="'evs-' + getEvidenceStatus(ev)">
+                  <span class="tag-icon">{{ getEvidenceStatusIcon(ev) }}</span>{{ ev.name }}
+                </a>
+              </div>
+            </div>
+            <div class="card-audit-refs" v-if="getRelatedFindings(card.clauseId, card.deptId).length">
+              <div class="audit-refs-title">关联审核</div>
+              <div class="audit-ref-item" v-for="fr in getRelatedFindings(card.clauseId, card.deptId)" :key="fr.id">
+                <span class="arf-type" :class="'ft-' + fr.type">{{ getFindingTypeLabel(fr.type) }}</span>
+                <span class="arf-desc">{{ fr.description }}</span>
+                <span class="arf-status" :class="'st-' + fr.status">{{ getFindingStatusLabel(fr.status) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- 证据编辑模态窗 -->
+    <div class="evm-modal-overlay" v-if="showEvidenceEditor" @click.self="closeEvidenceEditor">
+      <div class="evm-modal">
+        <div class="evm-modal-header">
+          <span>✏️ 编辑佐证材料</span>
+          <button class="evm-modal-close" @click="closeEvidenceEditor">✕</button>
+        </div>
+        <div class="evm-modal-clause">记录: {{ editingRecord ? editingRecord.id : '' }}</div>
+        <div class="evm-modal-body">
+          <div class="evm-ev-form" v-for="(ev, idx) in editingEvidences" :key="idx">
+            <div class="evm-form-row">
+              <label>类型</label>
+              <select v-model="ev.type">
+                <option value="file">📁 文件</option>
+                <option value="link">🔗 链接</option>
+              </select>
+            </div>
+            <div class="evm-form-row">
+              <label>名称</label>
+              <input type="text" v-model="ev.name" placeholder="如: 设备台账.pdf">
+            </div>
+            <div class="evm-form-row">
+              <label>URL/路径</label>
+              <input type="text" v-model="ev.url" placeholder="docs/evidences/文件.pdf 或 https://...">
+            </div>
+            <div class="evm-form-row">
+              <label>状态标识</label>
+              <select v-model="ev.manualStatus">
+                <option value="">🔍 自动（基于URL判定）</option>
+                <option value="real">✅ 真实文件</option>
+                <option value="external">🌐 外部链接</option>
+                <option value="placeholder">⚠️ 占位待替换</option>
+                <option value="missing">❌ 缺失</option>
+              </select>
+            </div>
+            <button class="evm-remove-btn" @click="editingEvidences.splice(idx, 1)">🗑 删除此项</button>
+          </div>
+          <button class="evm-add-btn" @click="editingEvidences.push({ type: 'file', name: '', url: '', manualStatus: '' })">+ 添加材料</button>
+        </div>
+        <div class="evm-modal-footer">
+          <button class="evm-btn" @click="saveEvidenceEdit">💾 保存修改</button>
+          <button class="evm-btn secondary" @click="closeEvidenceEditor">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 检查表模态窗 -->
+  <div class="chk-modal-overlay" v-if="showChecklistModal" @click.self="closeChecklist">
+    <div class="chk-modal">
+      <div class="chk-modal-header">
+        <div class="chk-modal-title">📋 检查表 — {{ activeChecklist ? activeChecklist.event.title : '' }}</div>
+        <button class="chk-modal-close" @click="closeChecklist">✕</button>
+      </div>
+      <div class="chk-modal-body" v-if="activeChecklist">
+        <div class="chk-intro">审核人：{{ activeChecklist.event.auditor }} | 日期：{{ formatDate(activeChecklist.event.plannedDate) }} | 检查表：{{ activeChecklist.checklists.length }}张</div>
+        <div class="chk-table" v-for="chk in activeChecklist.checklists" :key="chk.id">
+          <div class="chk-table-header">
+            <span class="chk-clause">{{ getClauseLabel(chk.clauseId) }}</span>
+            <span class="chk-dept">{{ getDeptName(chk.deptId) }}</span>
+          </div>
+          <div class="chk-item" v-for="item in chk.items" :key="item.id" :class="'chki-' + item.result">
+            <div class="chki-status" @click="toggleCheckItemResult(item)" :title="'点击切换状态'">
+              {{ getCheckItemResultLabel(item.result) }}
+            </div>
+            <div class="chki-body">
+              <div class="chki-question">{{ item.question }}</div>
+              <div class="chki-meta" v-if="item.evidence || item.notes">
+                <span v-if="item.evidence">📎 {{ item.evidence }}</span>
+                <span v-if="item.notes">💬 {{ item.notes }}</span>
+              </div>
+            </div>
+            <div class="chki-action">
+              <button class="chki-btn chki-btn-red" v-if="item.result === 'nonconforming'" @click="quickCreateFinding(item, chk)">🔴 创建不符合项</button>
+              <button class="chki-btn chki-btn-yellow" v-if="item.result === 'observation'" @click="quickCreateFinding(item, chk)">⚠️ 记录观察项</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chk-modal-footer">
+        <button class="chk-footer-btn" @click="closeChecklist">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="js/storageService.js?v=1"></script>
+  <script src="js/auditLogService.js"></script>
+  <script src="js/app.js?v=15"></script>
+</body>
+</html>

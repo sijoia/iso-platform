@@ -1,0 +1,131 @@
+{
+  "meta": {
+    "lastUpdate": "2026-06-29",
+    "description": "审核与改进模块数据，支持员工执行端/管理者统筹端双视角",
+    "currentUser": "张工",
+    "staffMembers": ["张工", "李工", "王工", "赵工", "质量委员会主任", "总部供应链部总监"]
+  },
+  "auditNavItems": [
+    { "id": "calendar", "label": "审核日历", "icon": "📅" },
+    { "id": "audit", "label": "内审管理", "icon": "🔍" },
+    { "id": "review", "label": "管理评审", "icon": "📊" },
+    { "id": "kpi", "label": "KPI 仪表盘", "icon": "📈" }
+  ],
+  "auditCalendar": [
+    { "id": "cal001", "type": "internal_audit", "title": "2026年度 ISO 9001 第一次内审", "scope": "full", "scopeDeptIds": [], "scopeClauseIds": [], "plannedDate": "2026-03-10", "endDate": "2026-03-14", "status": "completed", "auditor": "质量委员会", "notes": "覆盖全体系所有部门，重点检查8.4外部供方和6.1风险应对" },
+    { "id": "cal002", "type": "internal_audit", "title": "2026年度 ISO 9001 第二次内审", "scope": "dept", "scopeDeptIds": ["supply_chain","watch_band","quality_committee"], "scopeClauseIds": [], "plannedDate": "2026-08-15", "endDate": "2026-08-19", "status": "planned", "auditor": "质量委员会", "notes": "重点审核采购、生产、质量三部，聚焦2026 DIS新增条款落实情况", "followUps": [
+      { "findingId": "fnd002", "capaId": "capa002", "severity": "major", "type": "逾期升级", "description": "风险量化分级", "deadline": "2026-07-31", "status": "overdue" },
+      { "findingId": "fnd007", "capaId": "capa007", "severity": "observation", "type": "新建CAPA", "description": "外包方联合审核机制", "deadline": "2026-08-31", "status": "in_progress" }
+    ] },
+    { "id": "cal003", "type": "management_review", "title": "2026上半年管理评审", "scope": "full", "scopeDeptIds": [], "scopeClauseIds": [], "plannedDate": "2026-07-05", "endDate": null, "status": "planned", "auditor": "最高管理者", "notes": "评审输入：内审结果、顾客反馈、过程绩效、改进建议", "followUps": [
+      { "findingId": "fnd003", "capaId": "capa003", "severity": "observation", "type": "逾期升级", "description": "变更管理结构化评审模板", "deadline": "2026-07-15", "status": "overdue" }
+    ] },
+    { "id": "cal004", "type": "compliance_check", "title": "ESG 与气候变化合规自查", "scope": "dept", "scopeDeptIds": ["quality_committee"], "scopeClauseIds": ["4.1-climate","4.2-esg"], "plannedDate": "2026-06-30", "endDate": "2026-06-30", "status": "planned", "auditor": "质量委员会", "notes": "检查4.1气候变化风险评估和4.2外部相关方ESG要求的落实情况" },
+    { "id": "cal005", "type": "internal_audit", "title": "ISO 27001 信息安全管理体系内审", "scope": "dept", "scopeDeptIds": ["it","hr","quality_committee"], "scopeClauseIds": ["A.5.1","A.6.1"], "plannedDate": "2026-05-10", "endDate": "2026-05-12", "status": "completed", "auditor": "信息管理部", "notes": "检查访问控制、操作安全、人力资源安全等控制措施" },
+    { "id": "cal006", "type": "internal_audit", "title": "2026年度 ISO 9001 第三次内审", "scope": "dept", "scopeDeptIds": ["marketing","supply_chain"], "scopeClauseIds": [], "plannedDate": "2026-11-10", "endDate": "2026-11-12", "status": "planned", "auditor": "质量委员会", "notes": "年终内审，覆盖销售与仓储部门" },
+    { "id": "cal007", "type": "management_review", "title": "2026年终管理评审", "scope": "full", "scopeDeptIds": [], "scopeClauseIds": [], "plannedDate": "2026-12-20", "endDate": null, "status": "planned", "auditor": "最高管理者", "notes": "年度体系运行总结，制定2027年质量目标" },
+    { "id": "cal008", "type": "internal_audit", "title": "2026年度 ISO 9001 内部审核（华米真实）", "scope": "full", "scopeDeptIds": [], "scopeClauseIds": [], "plannedDate": "2026-05-25", "endDate": "2026-05-29", "status": "completed", "auditor": "程国泽（审核组长）", "notes": "华米2026年度真实内审，审核组长程国泽" }
+  ],
+  "checklists": [
+    { "id": "chk001", "auditId": "cal001", "clauseId": "8.4.1", "deptId": "supply_chain", "items": [
+      { "id": "chi001", "question": "是否建立了合格供应商名录", "result": "conforming", "evidence": "供应商名录2026.xlsx", "notes": "名录完整，含分类和状态" },
+      { "id": "chi002", "question": "供应商评价记录是否完整", "result": "nonconforming", "evidence": "", "notes": "2025年Q4评价记录缺失" },
+      { "id": "chi003", "question": "评价标准是否明确并文件化", "result": "conforming", "evidence": "供应商管理规定v3.0", "notes": "标准明确，含评分细则" }
+    ] },
+    { "id": "chk002", "auditId": "cal001", "clauseId": "6.1.2", "deptId": "quality_committee", "items": [
+      { "id": "chi004", "question": "是否识别并评估了影响体系预期结果的风险", "result": "conforming", "evidence": "风险与机遇评估表2026.xlsx", "notes": "覆盖全部过程" },
+      { "id": "chi005", "question": "2026 DIS要求：风险应对措施是否量化分级", "result": "nonconforming", "evidence": "", "notes": "风险分级采用定性方法，未量化" },
+      { "id": "chi006", "question": "机遇应对计划是否制定并跟踪", "result": "observation", "evidence": "改进机会清单.docx", "notes": "已识别但缺少定期的跟踪评审机制" }
+    ] },
+    { "id": "chk003", "auditId": "cal002", "clauseId": "4.1-climate", "deptId": "quality_committee", "items": [
+      { "id": "chi007", "question": "是否评估了气候变化对组织环境的潜在影响", "result": "pending", "evidence": "", "notes": "待审核" },
+      { "id": "chi008", "question": "是否制定了气候变化应对策略", "result": "pending", "evidence": "", "notes": "待审核" }
+    ] }
+  ],
+  "findings": [
+    { "id": "fnd001", "auditId": "cal001", "clauseId": "8.4.1", "deptId": "supply_chain", "type": "nonconformity", "severity": "minor", "priority": "一般",
+      "description": "供应商评价记录缺少2025年Q4季度评价", "rootCause": "评价流程中未明确季度评价的触发条件和责任人",
+      "status": "closed", "capaId": "capa001", "assignedTo": "张工", "foundDate": "2026-03-11", "closedDate": "2026-04-20" },
+    { "id": "fnd002", "auditId": "cal001", "clauseId": "6.1.2", "deptId": "quality_committee", "type": "nonconformity", "severity": "major", "priority": "严重",
+      "description": "风险评价未按2026 DIS要求进行量化分级", "rootCause": "风险评价程序尚未更新至2026 DIS版本要求",
+      "status": "open", "capaId": "capa002", "assignedTo": "张工", "foundDate": "2026-03-12", "closedDate": null,
+      "evidences": [{ "type": "file", "name": "20260625-现场审核资料.pdf", "url": "docs/evidences/20260625-现场审核资料.pdf", "note": "监督审核员指出风险矩阵未按2026 DIS量化分级" }] },
+    { "id": "fnd003", "auditId": "cal001", "clauseId": "6.3-2026", "deptId": "watch_band", "type": "observation", "severity": "observation", "priority": "观察",
+      "description": "变更管理流程缺少结构化评审记录模板", "rootCause": "变更管理程序2024年制定，未涵盖2026 DIS的结构化要求",
+      "status": "open", "capaId": "capa003", "assignedTo": "李工", "foundDate": "2026-03-13", "closedDate": null,
+      "evidences": [{ "type": "file", "name": "20260625-9001末次会议记录.pdf", "url": "docs/evidences/20260625-9001末次会议记录.pdf", "note": "末次会议记录含变更管理观察项" }] },
+    { "id": "fnd004", "auditId": "cal001", "clauseId": "9.1.2-2026", "deptId": "marketing", "type": "nonconformity", "severity": "minor", "priority": "一般",
+      "description": "未建立顾客满意度实时监测机制", "rootCause": "现有满意度调查为年度实施，不符合2026 DIS实时监测要求",
+      "status": "capa_in_progress", "capaId": "capa004", "assignedTo": "王工", "foundDate": "2026-03-14", "closedDate": null },
+    { "id": "fnd005", "auditId": "cal005", "clauseId": "A.6.1", "deptId": "it", "type": "nonconformity", "severity": "minor", "priority": "一般",
+      "description": "离职员工系统账号未在24小时内停用", "rootCause": "HR与IT部门间离职通知流程存在延迟",
+      "status": "closed", "capaId": "capa005", "assignedTo": "李工", "foundDate": "2026-05-11", "closedDate": "2026-05-30" },
+    { "id": "fnd006", "auditId": "cal008", "clauseId": "7.5", "deptId": "watch_band", "type": "nonconformity", "severity": "minor", "priority": "一般",
+      "description": "智能手表及手环事业部现场发现2份已作废的设计图纸仍在使用场所出现", "rootCause": "设计图纸版本更新后，文件管理员未按《文件控制程序》及时回收旧版",
+      "status": "closed", "capaId": "capa006", "assignedTo": "张工", "foundDate": "2026-05-26", "closedDate": "2026-06-10" },
+    { "id": "fnd007", "auditId": "cal002", "clauseId": "8.4-2026", "deptId": "outsourced_mfg", "type": "observation", "severity": "observation", "priority": "观察",
+      "description": "外包制造方尚未纳入组织QMS联合审核范围", "rootCause": "外包方管理体系中缺少与组织QMS深度整合的联合审核机制",
+      "status": "open", "capaId": "capa007", "assignedTo": "赵工", "foundDate": "2026-08-15", "closedDate": null,
+      "evidences": [{ "type": "file", "name": "20260625-现场审核资料.pdf", "url": "docs/evidences/20260625-现场审核资料.pdf", "note": "审核员指出外包过程验证机制待建立" }] }
+  ],
+  "capas": [
+    { "id": "capa001", "findingId": "fnd001", "action": "修订《供应商管理规定》，增加季度评价触发条件和责任矩阵", "responsible": "总部供应链部经理", "deadline": "2026-04-15", "status": "closed", "verificationResult": "文件已修订v3.1，Q1评价已完成，验证通过", "createdDate": "2026-03-15", "closedDate": "2026-04-20" },
+    { "id": "capa002", "findingId": "fnd002", "action": "更新风险评价程序，引入FMEA量化评分标准", "responsible": "质量管理委员会主任", "deadline": "2026-07-31", "status": "overdue", "verificationResult": null, "createdDate": "2026-03-15", "closedDate": null, "escalationNote": "原截止日2026-05-31已逾期，升至质量委员会主任直接督办" },
+    { "id": "capa003", "findingId": "fnd003", "action": "设计变更管理评审记录模板，包含变更影响分析、利益相关方沟通、验证确认", "responsible": "智能手表及手环部总监", "deadline": "2026-07-15", "status": "overdue", "verificationResult": null, "createdDate": "2026-03-18", "closedDate": null, "escalationNote": "原截止日2026-06-15已逾期" },
+    { "id": "capa004", "findingId": "fnd004", "action": "部署在线满意度调查系统，实现交易后自动推送调查问卷", "responsible": "市场部经理", "deadline": "2026-07-31", "status": "in_progress", "verificationResult": null, "createdDate": "2026-03-20", "closedDate": null },
+    { "id": "capa005", "findingId": "fnd005", "action": "建立HR-IT自动化离职通知流程，确保账号在离职审批后24小时内停用", "responsible": "信息管理部经理", "deadline": "2026-05-30", "status": "closed", "verificationResult": "自动化流程已上线，测试通过", "createdDate": "2026-05-12", "closedDate": "2026-05-30" },
+    { "id": "capa006", "findingId": "fnd006", "action": "立即回收销毁全部作废版本图纸，修订管理规范，全部门培训", "responsible": "智能手表及手环部主管 | 程国泽（审核组长）", "deadline": "2026-06-10", "status": "closed", "verificationResult": "整改措施全部落实，NC-2026-001于2026年6月10日关闭", "createdDate": "2026-05-26", "closedDate": "2026-06-10" },
+    { "id": "capa007", "findingId": "fnd007", "action": "完成核心外包方QMS差距评估，建立联合审核机制", "responsible": "总部供应链部总监", "deadline": "2026-08-31", "status": "open", "verificationResult": null, "createdDate": "2026-06-29", "closedDate": null }
+  ],
+  "managementReviews": [
+    { "id": "mgr001", "auditId": "cal003", "reviewDate": "2026-06-12", "period": "2026-06 (华米真实)", "inputs": {
+      "previousActions": "NC-2026-001已按期限完成整改，经审核组长程国泽验证关闭。2025年终管理评审3项决议全部完成",
+      "auditResults": "2026年5月25-29日年度内审：发现1项一般不符合项NC-2026-001，已完成整改并关闭",
+      "customerFeedback": "售后服务满意度综合评价87.2%（目标>85%，达标）；NPS净推荐值较上期提升3个百分点",
+      "processPerformance": "产品一次合格率96.5%（目标96%，达标）；来料检验合格率98.2%；交付准时率99.1%",
+      "supplierPerformance": "外包制造方季度绩效评估全部达标，A级外包方占比80%",
+      "changes": "外部变化：ISO 9001:2026 DIS 发布新增气候/道德/数字化要求；内部变化：组织架构调整为13部门"
+    }, "decisions": [
+      { "id": "dec001", "content": "ZeppOS事业部Q3前完成手表端天气应用功能优化", "responsible": "ZeppOS事业部", "assignedTo": "张工", "deadline": "2026-09-30", "status": "pending", "progress": "not_started" },
+      { "id": "dec002", "content": "完善跨部门沟通协作机制，建立月度质量联席会议制度", "responsible": "质量委员会", "assignedTo": "李工", "deadline": "2026-12-31", "status": "pending", "progress": "in_progress" },
+      { "id": "dec003", "content": "Q3前启动ISO 9001:2026 DIS条款差距分析，制定体系文件修订计划", "responsible": "质量委员会", "assignedTo": "张工", "deadline": "2026-09-30", "status": "pending", "progress": "in_progress" },
+      { "id": "dec004", "content": "在外包制造方管理中增加ESG评估维度，年内完成所有核心外包方的ESG审核", "responsible": "总部供应链部", "assignedTo": "赵工", "deadline": "2026-12-31", "status": "pending", "progress": "not_started" }
+    ], "status": "completed" },
+    { "id": "mgr002", "auditId": "cal007", "reviewDate": "2026-12-20", "period": "2026-FY", "inputs": {
+      "previousActions": "待H2评审输入", "auditResults": "待H2评审输入", "customerFeedback": "待H2评审输入",
+      "processPerformance": "待H2评审输入", "supplierPerformance": "待H2评审输入", "changes": "待H2评审输入"
+    }, "decisions": [], "status": "planned" }
+  ],
+  "kpis": [
+    { "id": "kpi001", "name": "来料检验合格率", "target": 98, "unit": "%", "processId": "procurement", "deptId": "quality_committee", "deptName": "质量委员会",
+      "data": [
+        { "period": "2026-01", "value": 97.5 }, { "period": "2026-02", "value": 98.1 }, { "period": "2026-03", "value": 97.8 },
+        { "period": "2026-04", "value": 98.5 }, { "period": "2026-05", "value": 98.3 }, { "period": "2026-06", "value": 98.7 }
+    ] },
+    { "id": "kpi002", "name": "产品一次合格率", "target": 96, "unit": "%", "processId": "production", "deptId": "watch_band", "deptName": "智能手表及手环部",
+      "data": [
+        { "period": "2026-01", "value": 95.8 }, { "period": "2026-02", "value": 96.2 }, { "period": "2026-03", "value": 95.5 },
+        { "period": "2026-04", "value": 96.8 }, { "period": "2026-05", "value": 96.5 }, { "period": "2026-06", "value": 96.3 }
+    ] },
+    { "id": "kpi003", "name": "售后服务满意度", "target": 85, "unit": "%", "processId": "sales", "deptId": "marketing", "deptName": "市场部",
+      "data": [
+        { "period": "2026-01", "value": 91 }, { "period": "2026-02", "value": 92 }, { "period": "2026-03", "value": 91.5 },
+        { "period": "2026-04", "value": 93 }, { "period": "2026-05", "value": 92.5 }, { "period": "2026-06", "value": 92 }
+    ] },
+    { "id": "kpi004", "name": "交付准时率", "target": 98.5, "unit": "%", "processId": "production", "deptId": "marketing", "deptName": "市场部",
+      "data": [
+        { "period": "2026-01", "value": 98.8 }, { "period": "2026-02", "value": 99.0 }, { "period": "2026-03", "value": 98.7 },
+        { "period": "2026-04", "value": 99.2 }, { "period": "2026-05", "value": 99.1 }, { "period": "2026-06", "value": 99.0 }
+    ] },
+    { "id": "kpi005", "name": "CAPA 按期关闭率", "target": 85, "unit": "%", "processId": "quality", "deptId": "quality_committee", "deptName": "质量委员会",
+      "data": [
+        { "period": "2026-01", "value": 80 }, { "period": "2026-02", "value": 83 }, { "period": "2026-03", "value": 75 },
+        { "period": "2026-04", "value": 88 }, { "period": "2026-05", "value": 90 }, { "period": "2026-06", "value": 92 }
+    ] },
+    { "id": "kpi006", "name": "重大质量事故", "target": 0, "unit": "起", "processId": "quality", "deptId": "quality_committee", "deptName": "质量委员会", "inverse": true,
+      "data": [
+        { "period": "2026-01", "value": 0 }, { "period": "2026-02", "value": 0 }, { "period": "2026-03", "value": 0 },
+        { "period": "2026-04", "value": 0 }, { "period": "2026-05", "value": 0 }, { "period": "2026-06", "value": 0 }
+    ] }
+  ]
+}
