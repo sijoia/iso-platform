@@ -69,6 +69,10 @@
         <span class="nav-icon">📋</span><span class="nav-label">证据管理</span>
         <span class="nav-badge-warn" v-if="evidenceStats.placeholder > 0">{{ evidenceStats.placeholder }}</span>
       </button>
+      <button class="nav-item mgmt-nav" :class="{ active: currentNav === 'policies' }" @click="switchNav('policies')">
+        <span class="nav-icon">📜</span><span class="nav-label">制度管理</span>
+        <span class="nav-badge-warn" v-if="policyStats().noLink > 0">{{ policyStats().noLink }}</span>
+      </button>
     </nav>
 
     <!-- 二级子菜单 -->
@@ -688,8 +692,8 @@
             </div>
             <div class="card-policy" v-if="card.policyTitle">
               <span class="policy-label">{{ uiTexts.sectionTitles.policy }}</span>
-              <a v-if="card.policyLink" :href="card.policyLink" target="_blank" class="policy-link">{{ card.policyTitle }}</a>
-              <span v-else>{{ card.policyTitle }}</span>
+              <a v-if="hasValidPolicyLink(card.policyTitle)" :href="getPolicyLink(card.policyTitle)" target="_blank" class="policy-link">{{ card.policyTitle }}</a>
+              <span v-else class="policy-no-link" @click="switchNav('policies')" title="点击去制度管理配置链接">{{ card.policyTitle }} ⚠️</span>
             </div>
             <div class="card-responsibility" v-if="card.responsibility">
               <span class="resp-label">{{ uiTexts.sectionTitles.responsibility }}</span>
@@ -715,6 +719,66 @@
                 <span class="arf-status" :class="'st-' + fr.status">{{ getFindingStatusLabel(fr.status) }}</span>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 制度管理 ==================== -->
+      <div v-if="view === 'policies'">
+        <div class="policies-container">
+          <!-- 顶部统计 -->
+          <div class="policy-stats-bar">
+            <div class="policy-stat-card"><b>{{ policyStats().total }}</b><span>制度文件</span></div>
+            <div class="policy-stat-card ok"><b>{{ policyStats().withLink }}</b><span>已配置链接</span></div>
+            <div class="policy-stat-card warn"><b>{{ policyStats().noLink }}</b><span>待配置链接</span></div>
+            <button class="btn-primary policy-add-btn" @click="openPolicyEditor()">+ 新增制度</button>
+          </div>
+
+          <!-- 筛选栏 -->
+          <div class="policy-filter-bar">
+            <input type="text" class="policy-search" v-model="policySearchQuery" placeholder="搜索制度名称、关联条款..." />
+            <select class="policy-cat-select" v-model="policyFilterCategory">
+              <option v-for="c in policyCategories" :key="c" :value="c">{{ c === '全部' ? '全部分类' : c }}</option>
+            </select>
+          </div>
+
+          <!-- 分类统计 -->
+          <div class="policy-category-tags">
+            <span v-for="(count, cat) in policyStats().categories" :key="cat"
+              class="policy-cat-tag" :class="{ active: policyFilterCategory === cat }"
+              @click="policyFilterCategory = (policyFilterCategory === cat ? '' : cat)">
+              {{ cat }} ({{ count }})
+            </span>
+          </div>
+
+          <!-- 制度列表 -->
+          <div class="policy-list">
+            <div class="policy-item" v-for="p in filteredPolicies()" :key="p.id">
+              <div class="policy-item-header">
+                <span class="policy-item-name">{{ p.title }}</span>
+                <span class="policy-item-cat">{{ p.category || '未分类' }}</span>
+              </div>
+              <div class="policy-item-body">
+                <div class="policy-item-meta">
+                  <span>📎 关联条款：{{ (p.relatedClauses || []).join('、') || '—' }}</span>
+                  <span v-if="p.version">📌 版本：{{ p.version }}</span>
+                </div>
+                <div class="policy-link-row">
+                  <template v-if="p.link && p.link.trim() && p.link !== 'https://www.feishu.cn'">
+                    <a :href="p.link" target="_blank" class="policy-valid-link">🔗 {{ p.link }}</a>
+                    <span class="link-status ok">✅ 已配置</span>
+                  </template>
+                  <template v-else>
+                    <span class="link-status warn">⚠️ 未配置链接</span>
+                  </template>
+                </div>
+              </div>
+              <div class="policy-item-actions">
+                <button class="btn-sm btn-edit" @click="openPolicyEditor(p)">编辑</button>
+                <button class="btn-sm btn-delete" @click="deletePolicy(p.id)">删除</button>
+              </div>
+            </div>
+            <div class="policy-empty" v-if="filteredPolicies().length === 0">暂无匹配的制度文件</div>
           </div>
         </div>
       </div>
@@ -766,6 +830,46 @@
         </div>
       </div>
     </div>
+
+    <!-- 制度编辑模态窗 -->
+    <div class="policy-modal-overlay" v-if="showPolicyEditor" @click.self="closePolicyEditor">
+      <div class="policy-modal">
+        <div class="policy-modal-header">
+          <span>{{ editingPolicy && editingPolicy.id ? '✏️ 编辑制度' : '➕ 新增制度' }}</span>
+          <button class="policy-modal-close" @click="closePolicyEditor">✕</button>
+        </div>
+        <div class="policy-modal-body" v-if="editingPolicy">
+          <label>制度名称 <span class="required">*</span></label>
+          <input type="text" class="policy-input" v-model="editingPolicy.name" placeholder="例：供应商管理规定" />
+          <label>文件链接</label>
+          <input type="text" class="policy-input" v-model="editingPolicy.link" placeholder="飞书文档链接 / 内网文件地址 / 外部URL" />
+          <div class="policy-input-hint">支持飞书文档（feishu.cn/docx/...）、本地文件路径、外部网址</div>
+
+          <label>分类</label>
+          <select class="policy-select" v-model="editingPolicy.category">
+            <option value="通用管理">通用管理</option><option value="采购管理">采购管理</option><option value="外包管理">外包管理</option>
+            <option value="客户管理">客户管理</option><option value="研发管理">研发管理</option><option value="生产管理">生产管理</option>
+            <option value="人力资源">人力资源</option><option value="信息安全">信息安全</option><option value="隐私保护">隐私保护</option>
+            <option value="数据分析">数据分析</option><option value="风险管理">风险管理</option><option value="持续改进">持续改进</option>
+            <option value="ESG管理">ESG管理</option><option value="质量管理">质量管理</option><option value="体系管理">体系管理</option>
+            <option value="综合管理">综合管理</option><option value="战略管理">战略管理</option><option value="文档控制">文档控制</option>
+          </select>
+
+          <label>版本号</label>
+          <input type="text" class="policy-input short" v-model="editingPolicy.version" placeholder="例：V2.0" />
+
+          <label>关联条款</label>
+          <div class="policy-clause-tags">
+            <span v-for="c in (editingPolicy.relatedClauses || [])" :key="c" class="clause-tag">{{ c }}</span>
+            <span class="clause-tag dim" v-if="!editingPolicy.relatedClauses || !editingPolicy.relatedClauses.length">自动从记录中提取</span>
+          </div>
+        </div>
+        <div class="policy-modal-footer">
+          <button class="policy-btn primary" @click="savePolicyEdit">💾 保存</button>
+          <button class="policy-btn secondary" @click="closePolicyEditor">取消</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- 检查表模态窗 -->
@@ -810,6 +914,6 @@
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script src="js/storageService.js?v=1"></script>
   <script src="js/auditLogService.js"></script>
-  <script src="js/app.js?v=16"></script>
+  <script src="js/app.js?v=17"></script>
 </body>
 </html>

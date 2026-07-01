@@ -7,7 +7,8 @@ const app = createApp({
   data() {
     return {
       meta: { platformName: 'ISO9001质量体系标准印证平台', version: '3.2.0' },
-      departments: [], clauses: [], processes: [], records: [], navItems: [], uiTexts: {
+      departments: [], clauses: [], processes: [], records: [], navItems: [], policies: [],
+      uiTexts: {
         searchPlaceholder: '搜索条款、部门、制度、检查要点...',
         loading: '加载中...', noResults: '未找到匹配的记录',
         defaultView: '请从左侧选择浏览方式，或使用搜索框查找',
@@ -67,6 +68,13 @@ const app = createApp({
       logFilterTo: '',
       logFilterKeyword: '',
       logExpandedId: null,
+
+      // 制度管理
+      policyFilterCategory: '',
+      policySearchQuery: '',
+      showPolicyEditor: false,
+      editingPolicy: null,
+      newPolicy: { name: '', link: '', category: '通用管理', version: '' },
     };
   },
 
@@ -81,6 +89,7 @@ const app = createApp({
       if (this.currentNav === 'kpi') return 'kpi';
       if (this.currentNav === 'logs') return 'audit-logs';
       if (this.currentNav === 'evidence') return 'evidence';
+      if (this.currentNav === 'policies') return 'policies';
       if (this.displayCards.length === 0) return 'empty';
       return 'cards';
     },
@@ -385,6 +394,13 @@ const app = createApp({
           if (merged) console.log('[Data] evidence merged from localStorage:', merged, 'records');
         }
         this.navItems = data.navItems || [];
+        this.policies = data.policies || [];
+        // 从 localStorage 合并已编辑的制度数据
+        var savedPolicies = StorageService ? StorageService.load('policies') : null;
+        if (savedPolicies && Array.isArray(savedPolicies) && savedPolicies.length) {
+          this.policies = savedPolicies;
+          console.log('[Data] policies merged from localStorage:', this.policies.length);
+        }
         if (data.uiTexts) { this.uiTexts = { ...this.uiTexts, ...data.uiTexts }; if (data.uiTexts.sectionTitles) this.uiTexts.sectionTitles = { ...this.uiTexts.sectionTitles, ...data.uiTexts.sectionTitles }; }
         this.standardVersions = data.standardVersions || [];
         if (this.standardVersions.length) { const dv = this.standardVersions.find(v => v.default); if (dv) this.currentVersion = dv.id; }
@@ -469,6 +485,131 @@ const app = createApp({
         if (rec.id && rec.evidences && rec.evidences.length) evidenceMap[rec.id] = rec.evidences;
       });
       StorageService.save('evidence', evidenceMap);
+    },
+    syncPoliciesToStorage() {
+      if (typeof StorageService === 'undefined') return;
+      StorageService.save('policies', this.policies);
+    },
+
+    // ==================== 制度管理 ====================
+    get policyCategories() {
+      var cats = new Set();
+      this.policies.forEach(function(p) { if (p.category) cats.add(p.category); });
+      return ['全部'].concat(Array.from(cats).sort());
+    },
+    filteredPolicies() {
+      var self = this;
+      var list = this.policies.filter(function(p) { return p.status !== 'deleted'; });
+      if (self.policyFilterCategory && self.policyFilterCategory !== '全部') {
+        list = list.filter(function(p) { return p.category === self.policyFilterCategory; });
+      }
+      if (self.policySearchQuery) {
+        var q = self.policySearchQuery.toLowerCase();
+        list = list.filter(function(p) {
+          return (p.name || '').toLowerCase().indexOf(q) > -1 ||
+                 (p.title || '').toLowerCase().indexOf(q) > -1 ||
+                 (p.relatedClauses || []).join(',').toLowerCase().indexOf(q) > -1;
+        });
+      }
+      return list;
+    },
+    policyStats() {
+      var total = 0, withLink = 0, noLink = 0, categories = {};
+      this.policies.forEach(function(p) {
+        if (p.status === 'deleted') return;
+        total++;
+        if (p.link && p.link.trim() && p.link !== 'https://www.feishu.cn') withLink++; else noLink++;
+        var c = p.category || '未分类';
+        categories[c] = (categories[c] || 0) + 1;
+      });
+      return { total: total, withLink: withLink, noLink: noLink, categories: categories };
+    },
+    getPolicyById(id) {
+      for (var i = 0; i < this.policies.length; i++) {
+        if (this.policies[i].id === id) return this.policies[i];
+      }
+      return null;
+    },
+    getPolicyLink(policyTitle) {
+      // 从注册表查找制度链接，回退到记录中的 policyLink
+      for (var i = 0; i < this.policies.length; i++) {
+        if (this.policies[i].title === policyTitle) {
+          var link = this.policies[i].link;
+          if (link && link.trim() && link !== 'https://www.feishu.cn') return link;
+          break;
+        }
+      }
+      // 回退：从 records 中查找
+      for (var j = 0; j < this.records.length; j++) {
+        if (this.records[j].policyTitle === policyTitle) {
+          var rlink = this.records[j].policyLink;
+          if (rlink && rlink.trim() && rlink !== 'https://www.feishu.cn') return rlink;
+          break;
+        }
+      }
+      return '';
+    },
+    hasValidPolicyLink(policyTitle) {
+      return !!this.getPolicyLink(policyTitle);
+    },
+    openPolicyEditor(policy) {
+      if (policy) {
+        this.editingPolicy = JSON.parse(JSON.stringify(policy));
+      } else {
+        this.editingPolicy = { id: '', name: '', title: '', link: '', category: '通用管理', version: '', status: 'active', relatedClauses: [], relatedDeptIds: [] };
+      }
+      this.showPolicyEditor = true;
+    },
+    savePolicyEdit() {
+      var p = this.editingPolicy;
+      if (!p.name || !p.name.trim()) { alert('请输入制度名称'); return; }
+      p.title = '《' + p.name + '》';
+      if (!p.link || !p.link.trim()) p.link = '';
+
+      if (p.id) {
+        // 编辑现有
+        for (var i = 0; i < this.policies.length; i++) {
+          if (this.policies[i].id === p.id) {
+            this.policies[i] = JSON.parse(JSON.stringify(p));
+            break;
+          }
+        }
+        // 同步更新 records 中的引用
+        this.syncPolicyToRecords(p);
+      } else {
+        // 新增
+        p.id = 'POL-' + String(this.policies.length + 1).padStart(3, '0');
+        p.status = p.status || 'active';
+        p.relatedClauses = p.relatedClauses || [];
+        p.relatedDeptIds = p.relatedDeptIds || [];
+        this.policies.push(JSON.parse(JSON.stringify(p)));
+      }
+
+      this.showPolicyEditor = false;
+      this.editingPolicy = null;
+      this.syncPoliciesToStorage();
+      if (typeof AuditLog !== 'undefined') AuditLog.log('edit_policy', p.name, { action: p.id ? 'update' : 'create' });
+    },
+    deletePolicy(id) {
+      if (!confirm('确认删除此制度？关联条款将保留名称但移除链接。')) return;
+      var name = '';
+      for (var i = 0; i < this.policies.length; i++) {
+        if (this.policies[i].id === id) { name = this.policies[i].name; this.policies[i].status = 'deleted'; break; }
+      }
+      this.syncPoliciesToStorage();
+      if (typeof AuditLog !== 'undefined') AuditLog.log('delete_policy', name, {});
+    },
+    syncPolicyToRecords(policy) {
+      // 更新所有引用此制度的记录的 policyLink
+      for (var i = 0; i < this.records.length; i++) {
+        if (this.records[i].policyTitle === policy.title) {
+          this.records[i].policyLink = policy.link;
+        }
+      }
+    },
+    closePolicyEditor() {
+      this.showPolicyEditor = false;
+      this.editingPolicy = null;
     },
 
     // ==================== 导航 ====================

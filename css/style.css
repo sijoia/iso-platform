@@ -2541,3 +2541,166 @@ a:hover {
   .log-time { min-width: auto; }
 }
 
+/* ==================== 制度管理 ==================== */
+.policies-container { padding: 0; }
+.policy-stats-bar {
+  display: flex; align-items: center; gap: 16px;
+  padding: 20px 24px; background: var(--color-bg); border-radius: 12px;
+  margin-bottom: 20px; flex-wrap: wrap;
+}
+.policy-stat-card {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 12px 20px; background: var(--color-surface); border-radius: 8px;
+  border: 1px solid var(--color-border); min-width: 80px;
+}
+.policy-stat-card b { font-size: 22px; color: var(--color-primary); }
+.policy-stat-card span { font-size: 11px; color: var(--color-text-light); }
+.policy-stat-card.ok b { color: #52c41a; }
+.policy-stat-card.warn b { color: #faad14; }
+.policy-add-btn {
+  margin-left: auto; padding: 8px 20px; border-radius: 8px;
+  background: var(--color-primary); color: #fff; border: none;
+  cursor: pointer; font-size: 13px; font-weight: 500;
+}
+.policy-add-btn:hover { opacity: 0.9; }
+
+.policy-filter-bar {
+  display: flex; gap: 12px; margin-bottom: 14px;
+}
+.policy-search {
+  flex: 1; padding: 8px 14px; border: 1px solid var(--color-border);
+  border-radius: 8px; font-size: 13px; outline: none;
+}
+.policy-search:focus { border-color: var(--color-primary); }
+.policy-cat-select {
+  padding: 8px 14px; border: 1px solid var(--color-border);
+  border-radius: 8px; font-size: 13px; background: var(--color-surface);
+  outline: none; cursor: pointer; min-width: 140px;
+}
+
+.policy-category-tags {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px;
+}
+.policy-cat-tag {
+  padding: 3px 10px; border-radius: 12px; font-size: 11px;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  color: var(--color-text-secondary); cursor: pointer; transition: all .15s;
+}
+.policy-cat-tag:hover, .policy-cat-tag.active {
+  background: var(--color-primary-light); border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+/* 制度列表 */
+.policy-list { display: flex; flex-direction: column; gap: 10px; }
+.policy-item {
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: 10px; padding: 16px 20px; transition: box-shadow .15s;
+}
+.policy-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.policy-item-header {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+}
+.policy-item-name { font-size: 15px; font-weight: 600; color: var(--color-text); }
+.policy-item-cat {
+  font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  background: #f0f5ff; color: #2f54eb;
+}
+.policy-item-body { margin-bottom: 10px; }
+.policy-item-meta {
+  display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px;
+  color: var(--color-text-secondary); margin-bottom: 6px;
+}
+.policy-link-row { display: flex; align-items: center; gap: 10px; }
+.policy-valid-link {
+  font-size: 12px; color: var(--color-primary); word-break: break-all;
+  text-decoration: none;
+}
+.policy-valid-link:hover { text-decoration: underline; }
+.link-status { font-size: 11px; white-space: nowrap; }
+.link-status.ok { color: #52c41a; }
+.link-status.warn { color: #faad14; }
+
+.policy-item-actions {
+  display: flex; gap: 8px; justify-content: flex-end;
+}
+.btn-sm {
+  padding: 4px 12px; border-radius: 6px; font-size: 12px; border: none; cursor: pointer;
+}
+.btn-edit { background: #e6f7ff; color: #1890ff; }
+.btn-edit:hover { background: #bae7ff; }
+.btn-delete { background: #fff1f0; color: #ff4d4f; }
+.btn-delete:hover { background: #ffccc7; }
+
+.policy-empty {
+  text-align: center; padding: 40px; color: var(--color-text-light);
+  font-size: 14px;
+}
+
+/* 条款卡片中的制度链接 */
+.policy-no-link {
+  cursor: pointer; color: #faad14; text-decoration: underline dotted;
+}
+.policy-no-link:hover { color: #d48806; }
+
+/* ==================== 制度编辑模态窗 ==================== */
+.policy-modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+}
+.policy-modal {
+  width: 520px; max-height: 85vh; overflow-y: auto;
+  background: var(--color-bg); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.15);
+}
+.policy-modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 18px 22px; border-bottom: 1px solid var(--color-border);
+  font-size: 16px; font-weight: 600;
+}
+.policy-modal-close {
+  background: none; border: none; font-size: 18px; cursor: pointer; color: var(--color-text-light);
+}
+.policy-modal-close:hover { color: var(--color-text); }
+.policy-modal-body { padding: 20px 22px; }
+.policy-modal-body label {
+  display: block; font-size: 13px; font-weight: 500; color: var(--color-text-secondary);
+  margin-top: 14px; margin-bottom: 6px;
+}
+.policy-modal-body label:first-child { margin-top: 0; }
+.required { color: #ff4d4f; }
+.policy-input {
+  width: 100%; padding: 9px 12px; border: 1px solid var(--color-border);
+  border-radius: 8px; font-size: 13px; outline: none; box-sizing: border-box;
+}
+.policy-input:focus { border-color: var(--color-primary); }
+.policy-input.short { width: 140px; }
+.policy-input-hint { font-size: 11px; color: var(--color-text-light); margin-top: 4px; }
+.policy-select {
+  width: 100%; padding: 9px 12px; border: 1px solid var(--color-border);
+  border-radius: 8px; font-size: 13px; outline: none; background: var(--color-surface);
+}
+.policy-clause-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.clause-tag {
+  font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  background: #f0f5ff; color: var(--color-primary);
+}
+.clause-tag.dim { background: #f5f5f5; color: #999; }
+
+.policy-modal-footer {
+  display: flex; justify-content: flex-end; gap: 10px;
+  padding: 16px 22px; border-top: 1px solid var(--color-border);
+}
+.policy-btn {
+  padding: 8px 22px; border-radius: 8px; font-size: 13px; cursor: pointer; border: none;
+}
+.policy-btn.primary { background: var(--color-primary); color: #fff; }
+.policy-btn.primary:hover { opacity: .9; }
+.policy-btn.secondary { background: #f5f5f5; color: var(--color-text-secondary); }
+.policy-btn.secondary:hover { background: #e8e8e8; }
+
+@media (max-width: 768px) {
+  .policy-modal { width: 92vw; }
+  .policy-stats-bar { padding: 14px 16px; }
+  .policy-filter-bar { flex-direction: column; }
+}
+
